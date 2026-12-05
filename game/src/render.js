@@ -41,7 +41,7 @@ export function renderSpace(ctx, s, frame) {
     const x = sx(c.x * 0.45 + s.cam.x * 0.55);
     const y = sy(c.y * 0.45 + s.cam.y * 0.55);
     const g = ctx.createRadialGradient(x, y, 0, x, y, c.r * z);
-    g.addColorStop(0, c.c + '55');
+    g.addColorStop(0, c.c + '77');
     g.addColorStop(1, c.c + '00');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
@@ -95,7 +95,7 @@ export function renderSpace(ctx, s, frame) {
       const px = X + b.x * z;
       const py = Y + b.y * z;
       const known = s.scanned.has(p.id);
-      const rad = Math.max(3, p.size * z);
+      const rad = Math.max(5, p.size * z * 1.15);
       if (known) {
         const g = ctx.createRadialGradient(px - rad / 3, py - rad / 3, 1, px, py, rad);
         g.addColorStop(0, '#ffffff');
@@ -106,20 +106,24 @@ export function renderSpace(ctx, s, frame) {
       ctx.beginPath();
       ctx.arc(px, py, rad, 0, Math.PI * 2);
       ctx.fill();
-      if (known && z > 0.72) text(ctx, p.name, px + rad + 5, py + 3, 10, UI.dim);
-      if (!known && z > 0.9) text(ctx, '?', px, py + 3, 10, '#8ea5c8', '600', 'center');
+      if (known && z > 1.0) text(ctx, p.name, px + rad + 5, py + 3 + (sys.planets.indexOf(p) - 1) * 13, 10, UI.dim);
+      if (!known && z > 1.0) text(ctx, '?', px, py + 3, 10, '#8ea5c8', '600', 'center');
     }
-    const glow = ctx.createRadialGradient(X, Y, 0, X, Y, 46 * z);
-    glow.addColorStop(0, sys.star + 'cc');
-    glow.addColorStop(0.25, sys.star + '44');
+    const glow = ctx.createRadialGradient(X, Y, 0, X, Y, 220 * z);
+    glow.addColorStop(0, sys.star + '99');
+    glow.addColorStop(0.35, sys.star + '33');
     glow.addColorStop(1, sys.star + '00');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(X, Y, 46 * z, 0, Math.PI * 2);
+    ctx.arc(X, Y, 220 * z, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = sys.star;
+    const core = ctx.createRadialGradient(X, Y, 0, X, Y, 30 * z);
+    core.addColorStop(0, '#ffffff');
+    core.addColorStop(0.4, sys.star);
+    core.addColorStop(1, sys.star + '00');
+    ctx.fillStyle = core;
     ctx.beginPath();
-    ctx.arc(X, Y, Math.max(3, 6 * z), 0, Math.PI * 2);
+    ctx.arc(X, Y, 30 * z, 0, Math.PI * 2);
     ctx.fill();
     text(ctx, sys.name.toUpperCase(), X, Y - 14 * z - 6, Math.max(9, 11 * z), '#b8c9e6', '600', 'center');
     if (sys.echo) {
@@ -168,14 +172,14 @@ export function renderSpace(ctx, s, frame) {
   if (s.ship.thrusting) {
     ctx.fillStyle = '#ffb45c';
     ctx.beginPath();
-    ctx.moveTo(-10, -4); ctx.lineTo(-22 - (frame % 5), 0); ctx.lineTo(-10, 4);
+    ctx.moveTo(-14, -6); ctx.lineTo(-30 - (frame % 5), 0); ctx.lineTo(-14, 6);
     ctx.fill();
   }
   ctx.fillStyle = '#e9f5ff';
   ctx.strokeStyle = UI.cyan;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(15, 0); ctx.lineTo(-10, -9); ctx.lineTo(-5, 0); ctx.lineTo(-10, 9);
+  ctx.moveTo(24, 0); ctx.lineTo(-14, -14); ctx.lineTo(-7, 0); ctx.lineTo(-14, 14);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();

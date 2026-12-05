@@ -32,7 +32,7 @@ export function makeWorld(seed = 20261205) {
       const type = TYPES[(r() * TYPES.length) | 0];
       planets.push({
         id: `${i}-${p}`, type, orbit: 74 + p * 48 + r() * 24, phase: r() * Math.PI * 2,
-        size: 8 + r() * 7, name: `${name} ${['I', 'II', 'III', 'IV'][p]}`
+        size: 20 + r() * 10, name: `${name} ${['I', 'II', 'III', 'IV'][p]}`
       });
     }
     systems.push({ id: i, name, x, y, star: STAR_COLORS[(r() * STAR_COLORS.length) | 0], planets, echo: i % 4 === 3 });
