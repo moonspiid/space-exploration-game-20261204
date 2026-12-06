@@ -6,7 +6,7 @@
 
 **Play it in your browser:** <https://moonspiid.github.io/space-exploration-game-20261204/>
 
-Hollow Light is a complete, original space exploration game that runs from static files with no build step, no dependencies and no network requests. Chart a star chart of procedurally generated systems, scan worlds for Aether, skim stars for fuel, land on planets and drive a rover between survey sites — all against a limited supply of cycles. Six Echoes are hidden in the outer systems; find them all before the clock runs out.
+Hollow Light is a complete, original space exploration game that runs from static files with no build step, no dependencies and no network requests. Chart a star chart of procedurally generated systems, scan worlds for Aether, skim stars for fuel, land on planets and drive a rover between survey sites — all against a limited supply of cycles. Six Echoes are hidden in the outer systems; find them all before the clock runs out. Icy comets drift across the viewport — click one to harvest its core for a quick +14% fuel boost.
 
 Everything you see and hear is synthesized at run time: vector planets and nebulae on canvas, biome-specific surfaces, particle trails, a radar sweep, and a zero-dependency Web Audio soundtrack with thrusters, sonar chimes and discovery arpeggios.
 
@@ -29,6 +29,7 @@ Everything you see and hear is synthesized at run time: vector planets and nebul
 | `1` `2` `3` | Buy Thrusters, Long Scanner or Chrono Core with Aether |
 | `T` / `M` | Toggle autopilot / chart zoom |
 | Click | Set a waypoint on the star chart |
+| Click a comet | Harvest its icy core for +14% fuel |
 
 ## Run it locally
 
