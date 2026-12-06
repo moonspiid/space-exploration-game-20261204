@@ -3,20 +3,23 @@ import { WORLD_W, WORLD_H, START_FUEL, TIME_LIMIT, TARGET_ECHOES, UI } from './c
 import { makeWorld } from './world.js';
 import { makeShip, stepShip, nearestSystem } from './ship.js';
 import { renderSpace, renderSurface } from './render.js';
-import { sound } from './audio.js';
+import { sound, initAudio, toggleMute, setThrust } from './audio.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const world = makeWorld();
 const keys = new Set();
 const capture = new URLSearchParams(location.search).get('capture');
+initAudio();
 
 function fresh() {
   const ship = makeShip(world.home);
   return {
     world, ship, cam: { x: ship.x, y: ship.y }, zoom: 0.95, fuel: START_FUEL, time: 0,
     resource: 0, scanned: new Set(), echoes: new Set(), visited: [0], log: ['Halcyon Gate · departure logged'],
-    waypoint: null, pulse: 0, selectedId: null, mode: 'title', sitesDone: 0, surfaceName: '', endTitle: '', endLines: []
+    waypoint: null, pulse: 0, selectedId: null, mode: 'title', sitesDone: 0, roverX: 0.5, surfaceName: '', surfacePlanet: null,
+    muted: false, shaken: 0, ember: 0, lastWarn: 0, skimmed: new Set(), upgrades: { thrust: false, scanner: false, chrono: false },
+    endTitle: '', endLines: []
   };
 }
 const s = fresh();
@@ -30,7 +33,7 @@ function end(title, lines) {
 }
 
 function scan() {
-  const near = nearestSystem(world, s.ship.x, s.ship.y, 250);
+  const near = nearestSystem(world, s.ship.x, s.ship.y, s.upgrades.scanner ? 420 : 250);
   if (!near) { say('No signal in range. Drift closer.'); sound('fail'); return; }
   const sys = near.system;
   let gained = 0;
@@ -74,17 +77,27 @@ function land() {
   s.surfaceName = planet.name;
   s.surfacePlanet = planet;
   s.sitesDone = 0;
+  s.roverX = 0.22;
   s.time += 1;
+  s.shaken = 1;
   sound('land');
 }
 
 function survey() {
-  if (s.sitesDone >= 3) { say('Site circuit already complete here.'); return; }
-  s.sitesDone += 1;
+  const siteXs = [0.26, 0.5, 0.74];
+  let pick = -1;
+  let nearest = 0.07;
+  siteXs.forEach((x, i) => {
+    const d = Math.abs(s.roverX - x);
+    if (d < nearest && i >= s.sitesDone) { nearest = d; pick = i; }
+  });
+  if (pick < 0) { say('Drive closer to an unlogged site with the arrow keys.'); sound('fail'); return; }
+  s.sitesDone = pick + 1;
   const yieldNow = 3 + s.sitesDone * 2;
   s.resource += yieldNow;
   s.time += 2;
-  say(`Rover site ${s.sitesDone} · sample sealed · +${yieldNow}`);
+  s.fuel = Math.max(0, s.fuel - 0.6);
+  say(`Rover site ${pick + 1} · sample sealed · +${yieldNow}`);
   sound('find');
 }
 
@@ -93,16 +106,37 @@ function launch() {
   s.ship.vx = 1.4;
   s.ship.vy = -0.8;
   say(`${s.surfaceName} · ascent and orbit regained`);
+  s.shaken = 0.7;
   sound('land');
 }
 
 function refuel() {
-  const near = nearestSystem(world, s.ship.x, s.ship.y, 280);
+  const near = nearestSystem(world, s.ship.x, s.ship.y, s.upgrades.scanner ? 420 : 280);
   if (!near) { say('No star close enough to skim.'); sound('fail'); return; }
+  if (s.skimmed.has(near.system.id)) { say(`${near.system.name} already skimmed. Find another star.`); sound('fail'); return; }
+  s.skimmed.add(near.system.id);
   s.fuel = Math.min(100, s.fuel + 38);
   s.time += 4;
+  s.ember = 1;
+  s.shaken = 1;
   say(`${near.system.name} · helium skim · fuel restored`);
   sound('refuel');
+}
+
+function buyUpgrade(n) {
+  const specs = {
+    1: ['thrust', 15, 'Thrusters · fuel burn -30%'],
+    2: ['scanner', 20, 'Long Scanner · range 420'],
+    3: ['chrono', 25, 'Chrono Core · cycle drain -25%']
+  }[n];
+  if (!specs) return;
+  const [key, cost, label] = specs;
+  if (s.upgrades[key]) { say(`${label} already installed.`); return; }
+  if (s.resource < cost) { say(`${label} needs ${cost} aether.`); sound('fail'); return; }
+  s.resource -= cost;
+  s.upgrades[key] = true;
+  say(`${label} · installed`);
+  sound('upgrade');
 }
 
 function applyCapture(name) {
@@ -156,6 +190,7 @@ function applyCapture(name) {
     s.surfacePlanet = sys.planets[0];
     s.scanned.add(sys.planets[0].id);
     s.sitesDone = 2;
+    s.roverX = 0.68;
     s.echoes.add(world.systems[3].id);
     s.echoes.add(world.systems[7].id);
     s.resource = 74;
@@ -188,8 +223,8 @@ function drawIntro(c) {
   c.fillStyle = '#c9d8f2';
   const lines = [
     'ARROWS  thrust · drift carries you    SPACE  scan a star system',
-    'E  land / launch · SPACE on surface logs a rover site',
-    'R  skim a star for fuel    T  autopilot    CLICK  set a waypoint',
+    'E  land / launch · ARROWS drive the rover, SPACE at a site logs it',
+    'R  skim once per star    V  mute    1/2/3  buy upgrades with aether',
     'Scan worlds for aether. Echoes wait in the outer systems.'
   ];
   lines.forEach((l, i) => c.fillText(l, W / 2, H / 2 - 18 + i * 27));
@@ -203,6 +238,7 @@ addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   keys.add(e.code);
   if (e.repeat) return;
+  if (e.code === 'KeyV') { s.muted = toggleMute(); say(s.muted ? 'Audio muted' : 'Audio live'); return; }
   if (e.code === 'Enter') {
     if (s.mode === 'title') { s.mode = 'space'; say('Helm live · chart the echoes'); sound('scan'); }
     else if (s.mode === 'end') { Object.assign(s, fresh()); s.mode = 'space'; }
@@ -219,6 +255,9 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyR') refuel();
   else if (e.code === 'KeyT') { s.ship.autopilot = !s.ship.autopilot; say(s.ship.autopilot ? 'Autopilot engaged' : 'Helm manual'); }
   else if (e.code === 'KeyM') { s.zoom = s.zoom > 0.75 ? 0.6 : 0.95; say(s.zoom < 0.75 ? 'Chart wide' : 'Chart close'); }
+  else if (e.code === 'Digit1') buyUpgrade(1);
+  else if (e.code === 'Digit2') buyUpgrade(2);
+  else if (e.code === 'Digit3') buyUpgrade(3);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 canvas.addEventListener('click', (e) => {
@@ -243,8 +282,14 @@ function loop(now) {
   }
   if (s.mode === 'space') {
     const burn = stepShip(s.ship, keys, s.waypoint && s.ship.autopilot ? s.waypoint : null, dt);
-    s.fuel -= burn;
-    s.time += 0.018 * dt;
+    s.fuel -= burn * (s.upgrades.thrust ? 0.7 : 1);
+    s.time += 0.018 * dt * (s.upgrades.chrono ? 0.75 : 1);
+    setThrust(s.ship.thrusting);
+    if (s.fuel < 25 && s.fuel > 0 && now - s.lastWarn > 2500) {
+      s.lastWarn = now;
+      s.shaken = Math.max(s.shaken, 0.35);
+      sound('warn');
+    }
     if (s.ship.autopilot && s.waypoint && Math.hypot(s.waypoint.x - s.ship.x, s.waypoint.y - s.ship.y) < 45) {
       s.ship.autopilot = false;
       say('Waypoint reached · drift held');
@@ -252,9 +297,17 @@ function loop(now) {
     if (s.fuel <= 0) end('FUEL SPENT', [`${s.resource} aether recovered · ${s.echoes.size} echoes fixed.`, 'A quiet chart is still a chart.', 'Another voyage waits.']);
     else if (s.time >= TIME_LIMIT) end('CYCLES EXHAUSTED', [`${s.resource} aether recovered · ${s.echoes.size} echoes fixed.`, 'The gate closed while you were drifting.', 'Another voyage waits.']);
   } else if (s.mode === 'surface') {
+    let drive = 0;
+    if (keys.has('ArrowLeft')) drive -= 1;
+    if (keys.has('ArrowRight')) drive += 1;
+    s.roverX = Math.max(0.08, Math.min(0.92, s.roverX + drive * 0.004 * dt));
+    if (drive !== 0) s.fuel = Math.max(0, s.fuel - 0.012 * dt);
     s.time += 0.012 * dt;
     if (s.time >= TIME_LIMIT) end('CYCLES EXHAUSTED', [`${s.resource} aether recovered · ${s.echoes.size} echoes fixed.`, 'Night fell on the surface.', 'Another voyage waits.']);
   }
+  if (s.mode !== 'space') setThrust(false);
+  s.shaken = Math.max(0, s.shaken - 0.025 * dt);
+  s.ember = Math.max(0, s.ember - 0.012 * dt);
   s.cam.x += (s.ship.x - s.cam.x) * Math.min(1, 0.09 * dt);
   s.cam.y += (s.ship.y - s.cam.y) * Math.min(1, 0.09 * dt);
   s.pulse = Math.max(0, s.pulse - 0.008 * dt);

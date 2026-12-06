@@ -37,6 +37,8 @@ export function renderSpace(ctx, s, frame) {
 
   ctx.fillStyle = UI.bg;
   ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  if (s.shaken > 0) ctx.translate(Math.sin(frame * 0.7) * s.shaken * 4, Math.cos(frame * 0.9) * s.shaken * 3);
   for (const c of clouds) {
     const x = sx(c.x * 0.45 + s.cam.x * 0.55);
     const y = sy(c.y * 0.45 + s.cam.y * 0.55);
@@ -49,7 +51,7 @@ export function renderSpace(ctx, s, frame) {
   for (const st of sky) {
     const x = ((st.x - s.cam.x * st.p) * z + W / 2) % (WORLD_W * z * 1.4);
     const y = ((st.y - s.cam.y * st.p) * z + H / 2) % (WORLD_H * z * 1.4);
-    ctx.globalAlpha = st.a;
+    ctx.globalAlpha = Math.max(0.05, st.a * (0.65 + 0.35 * Math.sin(frame * 0.02 + st.x * 0.01)));
     ctx.fillStyle = '#dfeaff';
     ctx.fillRect((x + WORLD_W * z) % W, (y + WORLD_H * z) % H, st.s, st.s);
   }
@@ -159,9 +161,19 @@ export function renderSpace(ctx, s, frame) {
 
   const X = sx(s.ship.x);
   const Y = sy(s.ship.y);
+  if (s.ember > 0) {
+    for (let i = 0; i < 18; i++) {
+      const ang = (i * 2.4 + frame * 0.01) % (Math.PI * 2);
+      const r = 30 + ((i * 37 + frame * 0.4) % 90) * (1.4 - s.ember);
+      ctx.globalAlpha = s.ember * 0.7;
+      ctx.fillStyle = i % 2 ? '#ffb45c' : '#fff0c0';
+      ctx.fillRect(X + Math.cos(ang) * r, Y + Math.sin(ang) * r, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+  }
   if (s.pulse > 0) {
-    ctx.strokeStyle = `rgba(99,230,214,${s.pulse * 0.7})`;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = `rgba(99,230,214,${s.pulse * s.pulse * 0.8})`;
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.arc(X, Y, (1 - s.pulse) * 220 * z, 0, Math.PI * 2);
     ctx.stroke();
@@ -174,6 +186,13 @@ export function renderSpace(ctx, s, frame) {
     ctx.beginPath();
     ctx.moveTo(-14, -6); ctx.lineTo(-30 - (frame % 5), 0); ctx.lineTo(-14, 6);
     ctx.fill();
+    for (let i = 0; i < 12; i++) {
+      const t = ((frame * 0.03 + i * 0.17) % 1);
+      ctx.globalAlpha = (1 - t) * 0.8;
+      ctx.fillStyle = i % 3 === 0 ? '#fff0c0' : '#ff9a4d';
+      ctx.fillRect(-22 - t * 54, (i % 5 - 2) * 2.4, 3 + t * 2, 2.5);
+    }
+    ctx.globalAlpha = 1;
   }
   ctx.fillStyle = '#e9f5ff';
   ctx.strokeStyle = UI.cyan;
@@ -184,25 +203,38 @@ export function renderSpace(ctx, s, frame) {
   ctx.fill();
   ctx.stroke();
   ctx.restore();
+  ctx.restore();
   renderHUD(ctx, s, frame, false);
 }
 
 export function renderSurface(ctx, s, frame) {
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
+  const id = s.surfacePlanet?.type?.id || 'ash';
+  const palettes = {
+    ice: ['#071c2b', '#14445c', '#06121d', '#9fe8ff', '#0b2233', '#2b5f74', '#d8f4ff'],
+    ember: ['#2a0e06', '#6b2310', '#160806', '#ffb066', '#2a1109', '#7c3a22', '#ffe0b0'],
+    verdant: ['#061d17', '#155137', '#04120e', '#8affc0', '#0a251b', '#276347', '#d6ffe8'],
+    relic: ['#1b1405', '#5c4510', '#0d0a03', '#ffd97a', '#241b08', '#7a6126', '#fff0bd'],
+    gas: ['#1a1030', '#3d2358', '#0b0718', '#d9b3ff', '#1a1230', '#4c3268', '#f0dcff'],
+    ash: ['#160e28', '#3a1c33', '#0e0a18', '#ffcd9b', '#121624', '#4a3d62', '#eaf3ff']
+  };
+  const pal = palettes[id] || palettes.ash;
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#160e28');
-  g.addColorStop(0.6, '#3a1c33');
-  g.addColorStop(1, '#0e0a18');
+  g.addColorStop(0, pal[0]);
+  g.addColorStop(0.6, pal[1]);
+  g.addColorStop(1, pal[2]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
   for (let i = 0; i < 120; i++) {
     const x = (i * 137.5) % W;
     const y = (i * 61.3) % (H * 0.6);
-    ctx.fillStyle = `rgba(255,231,190,${0.2 + (i % 5) * 0.1})`;
+    ctx.fillStyle = pal[6];
+    ctx.globalAlpha = 0.2 + (i % 5) * 0.1;
     ctx.fillRect(x, y, 1.6, 1.6);
   }
-  ctx.fillStyle = '#ffcd9b55';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = pal[3] + '88';
   ctx.beginPath();
   ctx.arc(W * 0.78, H * 0.2, 70, 0, Math.PI * 2);
   ctx.fill();
@@ -213,9 +245,9 @@ export function renderSurface(ctx, s, frame) {
   for (let x = 0; x <= W; x += 6) ctx.lineTo(x, ridge(x));
   ctx.lineTo(W, H);
   ctx.closePath();
-  ctx.fillStyle = '#121624';
+  ctx.fillStyle = pal[4];
   ctx.fill();
-  ctx.strokeStyle = '#7b6fa8';
+  ctx.strokeStyle = pal[5];
   ctx.lineWidth = 2;
   ctx.beginPath();
   for (let x = 0; x <= W; x += 6) { if (x === 0) ctx.moveTo(x, ridge(x)); else ctx.lineTo(x, ridge(x)); }
@@ -223,7 +255,7 @@ export function renderSurface(ctx, s, frame) {
   for (let i = 0; i < 40; i++) {
     const x = (i * 211.7) % W;
     const y = ridge(x) + 8 + (i % 4) * 9;
-    ctx.fillStyle = i % 3 === 0 ? '#4a3d62' : '#2a2438';
+    ctx.fillStyle = i % 3 === 0 ? pal[5] : pal[4];
     ctx.beginPath();
     ctx.ellipse(x, y, 5 + (i % 5) * 3, 3 + (i % 3) * 2, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -245,17 +277,26 @@ export function renderSurface(ctx, s, frame) {
     ctx.fill();
     text(ctx, got ? `SITE ${i + 1} · LOGGED` : `SITE ${i + 1}`, x, y - 62, 14, col, '700', 'center');
   }
-  const roverX = W * 0.5 + Math.sin(frame * 0.012) * 90;
+  const roverX = W * s.roverX;
   const roverY = ridge(roverX) - 16;
+  for (let i = 0; i < 14; i++) {
+    const t = (frame * 0.012 + i * 0.31) % 1;
+    const px = roverX - 34 - t * 70;
+    const py = roverY + Math.sin(i * 2.1 + frame * 0.02) * 9;
+    ctx.globalAlpha = (1 - t) * 0.5;
+    ctx.fillStyle = pal[3];
+    ctx.fillRect(px, py, 2.5, 2.5);
+  }
+  ctx.globalAlpha = 1;
   ctx.fillStyle = '#e8f2ff';
   ctx.fillRect(roverX - 38, roverY - 26, 74, 25);
   ctx.fillStyle = UI.cyan;
   ctx.fillRect(roverX + 12, roverY - 21, 20, 10);
   ctx.fillStyle = '#0b1220';
   for (const wx of [-26, 19]) { ctx.beginPath(); ctx.arc(roverX + wx, roverY + 2, 10, 0, Math.PI * 2); ctx.fill(); }
-  text(ctx, 'ROVER', roverX, roverY + 32, 12, '#eaf3ff', '700', 'center');
-  text(ctx, s.surfaceName.toUpperCase(), W / 2, 62, 22, '#ffe7c2', '700', 'center');
-  text(ctx, 'SURVEY WALK · SPACE to log a site · E to launch', W / 2, 88, 13, UI.dim, '500', 'center');
+  text(ctx, 'ROVER', roverX, roverY + 32, 12, pal[6], '700', 'center');
+  text(ctx, s.surfaceName.toUpperCase(), W / 2, 62, 22, pal[6], '700', 'center');
+  text(ctx, 'SURVEY WALK · ARROWS to drive · SPACE at a site · E to launch', W / 2, 88, 13, UI.dim, '500', 'center');
   renderHUD(ctx, s, frame, true);
 }
 
@@ -266,6 +307,10 @@ function renderHUD(ctx, s, frame, onSurface) {
   text(ctx, 'HOLLOW LIGHT', 32, 46, 20, '#eaf3ff', '700');
   text(ctx, "CARTOGRAPHER'S RUN", 32, 66, 10, UI.cyan, '600');
   text(ctx, `ECHOES  ${s.echoes.size}/${6}`, 32, 92, 15, UI.gold, '700');
+  text(ctx, `[V] AUDIO: ${s.muted ? 'OFF' : 'ON'}`, 32, 124, 11, s.muted ? UI.dim : UI.cyan, '700');
+  [['1 THR', 'thrust'], ['2 SCAN', 'scanner'], ['3 CHRONO', 'chrono']].forEach(([label, key], i) => {
+    text(ctx, `[${label}] ${s.upgrades[key] ? 'ON' : '—'}`, 32 + i * 78, 141, 10, s.upgrades[key] ? UI.gold : UI.dim, '700');
+  });
 
   panel(ctx, W - 232, 18, 214, 92);
   text(ctx, 'AETHER', W - 216, 44, 12, UI.dim, '600');
