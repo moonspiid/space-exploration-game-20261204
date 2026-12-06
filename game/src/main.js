@@ -19,11 +19,31 @@ function fresh() {
     resource: 0, scanned: new Set(), echoes: new Set(), visited: [0], log: ['Halcyon Gate · departure logged'],
     waypoint: null, pulse: 0, selectedId: null, mode: 'title', sitesDone: 0, roverX: 0.5, surfaceName: '', surfacePlanet: null,
     muted: false, shaken: 0, ember: 0, lastWarn: 0, skimmed: new Set(), upgrades: { thrust: false, scanner: false, chrono: false },
+    comets: [], bursts: [], mouse: { x: -999, y: -999 }, cometClock: 0, nextComet: 12 + Math.random() * 6,
     endTitle: '', endLines: []
   };
 }
 const s = fresh();
 const say = (line) => { s.log.push(line); if (s.log.length > 30) s.log.shift(); };
+
+function spawnComet() {
+  const side = Math.random() < 0.5 ? -1 : 1;
+  const dir = Math.random() < 0.5 ? 1 : -1;
+  const x = s.cam.x + side * (canvas.width / (2 * s.zoom) + 120);
+  const y = s.cam.y + (Math.random() - 0.5) * (canvas.height / s.zoom) * 0.7;
+  const speed = 1.6 + Math.random() * 1.1;
+  s.comets.push({ x, y, vx: -side * speed, vy: dir * speed * 0.55, spin: Math.random() * 6, trail: [] });
+}
+
+function harvestComet(i) {
+  const c = s.comets[i];
+  s.comets.splice(i, 1);
+  s.fuel = Math.min(100, s.fuel + 14);
+  s.shaken = 0.8;
+  s.bursts.push({ x: c.x, y: c.y, life: 1 });
+  say('Comet core harvested · +14% fuel');
+  sound('comet');
+}
 
 function end(title, lines) {
   s.mode = 'end';
@@ -161,6 +181,7 @@ function applyCapture(name) {
     s.fuel = 71;
     s.time = 38;
     s.log = ['Halcyon Gate · departure logged', 'Verrara I · frozen sea · +5', 'Echo at Ashora · signal fixed', 'Korax II · molten crust · +7'];
+    s.comets.push({ x: s.ship.x - 250, y: s.ship.y - 115, vx: 1.8, vy: 0.9, spin: 0.4, trail: Array.from({ length: 14 }, (_, i) => ({ x: s.ship.x - 250 - i * 17, y: s.ship.y - 115 - i * 8 })) });
   } else if (name === 'scan') {
     const sys = place(7, 95, 20);
     s.zoom = 1.06;
@@ -172,6 +193,7 @@ function applyCapture(name) {
     s.time = 52;
     s.pulse = 0.8;
     s.log = ['Thalvek I · storm belts · +6', 'Relic trace on Nyora III', 'Echo at Ashora · signal fixed', 'Zanese II · living canopy · +9'];
+    s.comets.push({ x: s.ship.x - 170, y: s.ship.y - 105, vx: 1.6, vy: 1.1, spin: 1.2, trail: Array.from({ length: 14 }, (_, i) => ({ x: s.ship.x - 170 - i * 16, y: s.ship.y - 105 - i * 9 })) });
   } else if (name === 'route') {
     place(11, 0, 60);
     s.zoom = 0.52;
@@ -264,6 +286,9 @@ canvas.addEventListener('click', (e) => {
   if (s.mode !== 'space') return;
   const wx = (e.clientX - canvas.width / 2) / s.zoom + s.cam.x;
   const wy = (e.clientY - canvas.height / 2) / s.zoom + s.cam.y;
+  for (let i = s.comets.length - 1; i >= 0; i--) {
+    if (Math.hypot(s.comets[i].x - wx, s.comets[i].y - wy) < 38) { harvestComet(i); return; }
+  }
   const near = nearestSystem(world, wx, wy, 190);
   if (!near) { say('No chart mark under cursor.'); return; }
   s.waypoint = { x: near.system.x, y: near.system.y };
@@ -271,6 +296,7 @@ canvas.addEventListener('click', (e) => {
   say(`Waypoint · ${near.system.name}`);
   sound('scan');
 });
+canvas.addEventListener('mousemove', (e) => { s.mouse.x = e.clientX; s.mouse.y = e.clientY; });
 
 let last = performance.now();
 function loop(now) {
@@ -310,6 +336,24 @@ function loop(now) {
   s.ember = Math.max(0, s.ember - 0.012 * dt);
   s.cam.x += (s.ship.x - s.cam.x) * Math.min(1, 0.09 * dt);
   s.cam.y += (s.ship.y - s.cam.y) * Math.min(1, 0.09 * dt);
+  s.cometClock += 0.016 * dt;
+  if (s.mode === 'space' && s.cometClock > s.nextComet) {
+    spawnComet();
+    s.cometClock = 0;
+    s.nextComet = 12 + Math.random() * 6;
+  }
+  for (const c of s.comets) {
+    if (!c.trail.length || Math.hypot(c.x - c.trail[c.trail.length - 1].x, c.y - c.trail[c.trail.length - 1].y) > 6) c.trail.push({ x: c.x, y: c.y });
+    if (c.trail.length > 26) c.trail.shift();
+    c.x += c.vx * dt;
+    c.y += c.vy * dt;
+    c.spin += 0.03 * dt;
+  }
+  const halfW = canvas.width / (2 * s.zoom) + 320;
+  const halfH = canvas.height / (2 * s.zoom) + 320;
+  s.comets = s.comets.filter((c) => c.x > s.cam.x - halfW && c.x < s.cam.x + halfW && c.y > s.cam.y - halfH && c.y < s.cam.y + halfH);
+  for (const b of s.bursts) b.life -= 0.02 * dt;
+  s.bursts = s.bursts.filter((b) => b.life > 0);
   s.pulse = Math.max(0, s.pulse - 0.008 * dt);
   if (s.mode === 'surface') renderSurface(ctx, s, now);
   else renderSpace(ctx, s, now);

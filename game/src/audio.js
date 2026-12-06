@@ -126,6 +126,10 @@ export function sound(kind) {
   } else if (kind === 'land' || kind === 'launch') {
     tone(a, kind === 'land' ? 260 : 180, t, 0.32, 'square', 0.05, 70);
     crackle(a, t, 0.22, 0.035);
+  } else if (kind === 'comet') {
+    [1568, 2093, 2637].forEach((f, i) => tone(a, f, t + i * 0.05, 0.35, 'sine', 0.035));
+    crackle(a, t, 0.35, 0.04);
+    tone(a, 440, t + 0.1, 0.4, 'sine', 0.03, 880);
   } else if (kind === 'refuel') {
     crackle(a, t, 0.7, 0.06);
     tone(a, 420, t, 0.5, 'sine', 0.035, 900);

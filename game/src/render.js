@@ -151,6 +151,56 @@ export function renderSpace(ctx, s, frame) {
     text(ctx, 'WAYPOINT', X + 14, Y - 12, 11, UI.gold, '700');
   }
 
+  for (const c of s.comets) {
+    const cx = sx(c.x);
+    const cy = sy(c.y);
+    c.trail.forEach((p, i) => {
+      const t = (i + 1) / c.trail.length;
+      ctx.globalAlpha = t * 0.55;
+      ctx.fillStyle = i % 2 ? '#9fe8ff' : '#ffffff';
+      ctx.beginPath();
+      ctx.arc(sx(p.x), sy(p.y), t * 7 * z, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, 26 * z);
+    halo.addColorStop(0, '#ffffff');
+    halo.addColorStop(0.35, '#8fe8ff');
+    halo.addColorStop(1, '#8fe8ff00');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 26 * z, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(c.spin);
+    ctx.fillStyle = '#d9f6ff';
+    ctx.beginPath();
+    ctx.moveTo(13 * z, 0); ctx.lineTo(-9 * z, -6 * z); ctx.lineTo(-9 * z, 6 * z);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    const mwx = (s.mouse.x - W / 2) / z + s.cam.x;
+    const mwy = (s.mouse.y - H / 2) / z + s.cam.y;
+    if (Math.hypot(mwx - c.x, mwy - c.y) < 60) {
+      ctx.strokeStyle = `rgba(99,230,214,${0.4 + 0.3 * Math.sin(frame * 0.08)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 38 * z, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  for (const b of s.bursts) {
+    for (let i = 0; i < 16; i++) {
+      const a = i * 0.39;
+      const r = (1 - b.life) * 90 * z;
+      ctx.globalAlpha = Math.max(0, b.life);
+      ctx.fillStyle = i % 2 ? '#ffd479' : '#9fe8ff';
+      ctx.fillRect(sx(b.x) + Math.cos(a) * r, sy(b.y) + Math.sin(a) * r, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   if (s.trailVisibility !== false && s.ship.trail.length > 1) {
     ctx.strokeStyle = 'rgba(99,230,214,0.35)';
     ctx.lineWidth = 1.4;
